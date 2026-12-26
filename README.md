@@ -18,10 +18,10 @@ A five-platform **vertical rotary (carousel) car park** built as a scale model a
 
 ## Highlights
 
-- **All decisions live in the PLC.** Slot selection, the card-to-platform table and every interlock run in ladder logic, written in plain step-bit style (57 networks). The laptop only identifies the card.
+- **All decisions live in the PLC.** Slot selection, the card-to-platform table and every interlock run in plain step-bit logic. The laptop only identifies the card.
 - **Shortest-path rotation.** The target is never more than **2 platform steps** away in either direction.
-- **Slip-proof positioning.** Steps are counted on the platform IR sensor edge (X7 OFF → ON), not on stepper pulses, so belt slip does not shift the platform table.
-- **Rolling platform table.** `D500` always describes the platform at the entrance; every counted step shifts the table by one place, so memory always matches the physical loop.
+- **Sensor-based positioning.** Steps are counted on the platform IR sensor edge (X7 OFF → ON), not on stepper pulses, so belt slip does not shift the platform table.
+- **Rolling platform table.** `D500` always describes the platform at the entrance; every counted step shifts the table by one place, so it follows the physical loop.
 - **Gate safety.** The loop never turns with the gate open, and the gate never closes while the entrance sensor sees a car.
 - **Fault handling.** If no platform reaches X7 within 5 s, the stepper stops and the PLC reports fault code `90`.
 - **Low cost.** The wooden frame, belt loop and gears are all hand-built, with no 3D-printed parts.
@@ -83,7 +83,9 @@ More detail, including interfacing notes (sinking outputs to the TB6600, 5 V IR 
 
 ## Control Logic
 
-The ladder program ([`plc/`](plc/)) runs this sequence for every card:
+> **About the code.** The model was demonstrated with a 57-network ladder program that is not in this repository. The code here is a cleaner 50-network version, rewritten from the project report with the same PLC, I/O, registers and sequence. It passes 18 simulated tests, but has not been compiled in ISPSoft or run on the model.
+
+The program ([`plc/`](plc/)) runs this sequence for every card:
 
 1. **Decide:** if the card is already in the table, it is a **retrieval**. If it is new and X3 sees a car, it is a **parking**. Otherwise the scan is ignored.
 2. **Select the target:** for a retrieval, the platform holding the card. For a parking, the entrance platform if free, then one step away (clockwise first), then two steps away.
@@ -124,9 +126,18 @@ Scans that arrive while the PLC is busy are discarded, and only one scan is held
 
 ## Testing & Results
 
-**Simulation:** the ladder program was verified in the ISPSoft DVP simulator (via COMMGR) before any wiring. Inputs were forced from the device monitor to stand in for the sensors, and card numbers were written into D100 to stand in for the laptop. All 8 scenarios passed: initialization, card identification, parking allocation, retrieval, shortest path, gate cycle, STOP/START and the stepper fault.
+**Automated tests of the code in this repository:** the real PC program talks Modbus ASCII to a simulated PLC running `plc/rotary_parking.il`, attached to a model of the loop, gate and cars.
 
-**Physical validation (10 parking and retrieval trials):**
+```bash
+pip install -r python/requirements.txt pytest
+pytest tests
+```
+
+The 18 tests cover filling and emptying the parking, shortest path, gate safety, STOP/START, the stepper fault, bad cards, corrupted replies and 200 random operations.
+
+**Original program in the ISPSoft simulator:** it was verified in the ISPSoft DVP simulator (via COMMGR) before any wiring. Inputs were forced from the device monitor to stand in for the sensors, and card numbers were written into D100 to stand in for the laptop. All 8 scenarios passed: initialization, card identification, parking allocation, retrieval, shortest path, gate cycle, STOP/START and the stepper fault.
+
+**Original program on the model (10 parking and retrieval trials):**
 
 | Metric | Result |
 |---|---|
@@ -135,17 +146,17 @@ Scans that arrive while the PLC is busy are discarded, and only one scan is held
 | Card record correct | 9/10 (90%) |
 | Cycle time | 12–22 s (mean ≈ 17 s over 9 completed cycles) |
 
-**Loop speed:** with 200 steps/rev and 1/8 microstepping, an 800 Hz pulse train gives
+**Motor speed:** with 200 steps/rev and 1/8 microstepping, an 800 Hz pulse train gives
 n = 800 / (200 × 8) = **0.5 rev/s = 30 rpm**.
 
 ## Limitations & Future Work
 
 | Limitation | Planned improvement |
 |---|---|
-| Platform table is cleared at power-up | Store it in latched (retentive) registers |
+| Platform table is cleared at power-up | D500–D505 are in the PLC's latched range, so keep them and re-check the alignment at restart |
 | STOP is a PLC input only | Add a hardware emergency stop that cuts motor power |
 | Gate TT motor (3–6 V) runs from 12 V | Add a buck converter set to 6 V |
-| Single IR sensor positions the whole loop | Add redundant position sensing |
+| One IR sensor positions the whole loop, so a missed edge shifts the table | Add redundant position sensing |
 | Driver gets no visual feedback | Add an HMI or display at the entrance |
 
 ## Repository Structure
@@ -158,9 +169,10 @@ rotary-car-parking-plc/
 │   └── Rotary_Car_Parking_Presentation.pdf  # final presentation
 ├── images/                                  # photo, block diagram, schematic, flow chart
 ├── hardware/                                # BOM, wiring and interfacing notes
-├── plc/                                     # ISPSoft ladder program + register map
+├── plc/                                     # PLC program (instruction list) + register map
 ├── python/                                  # PC ↔ PLC Modbus ASCII program
-└── arduino/                                 # MFRC522 RFID reader sketch
+├── arduino/                                 # MFRC522 RFID reader sketch
+└── tests/                                   # simulator and tests, no hardware needed
 ```
 
 ## Documentation
