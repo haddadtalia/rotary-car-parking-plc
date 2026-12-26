@@ -1,5 +1,7 @@
 # PC ↔ PLC Program (Python)
 
+Program: [`rfid_bridge.py`](rfid_bridge.py)
+
 Bridges the RFID reader and the PLC. The laptop only **identifies** cards. All parking decisions and the platform memory stay in the PLC, so the two can never disagree about where a car is parked.
 
 ## What It Does
@@ -7,7 +9,7 @@ Bridges the RFID reader and the PLC. The laptop only **identifies** cards. All p
 The program runs three tasks in parallel:
 
 1. **RFID reader:** reads card UIDs sent by the Arduino over USB serial.
-2. **Keyboard:** reads operator commands (status, platform table, registration reset).
+2. **Keyboard:** reads operator commands: `status`, `reset`, `quit`.
 3. **Main loop:** polls the PLC and sends cards when every interlock passes.
 
 The first five different cards are registered as cards 1–5 in a local file, so each card keeps its number between sessions.
@@ -36,7 +38,7 @@ Every reply is checked for its LRC checksum, station and function code.
 
 ```bash
 pip install -r requirements.txt
-python <script>.py
+python rfid_bridge.py --plc COM3 --rfid COM5
 ```
 
 Close ISPSoft / COMMGR first so the COM port is free.
